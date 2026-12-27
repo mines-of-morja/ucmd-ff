@@ -11,6 +11,9 @@ pub enum UcmdError {
     NonFiniteCoordinate,
     /// Two atoms coincide where a direction is needed. Units: none.
     CoincidentAtoms,
+    /// The three atoms of an angle are on a line and θ₀ is not the angle they form, so the
+    /// direction of the force is undefined. Units: none.
+    LinearAngle,
     /// An index is outside its valid range, or two arrays that must have the same length do
     /// not. Units: none.
     IndexOutOfRange,
@@ -34,6 +37,9 @@ impl std::fmt::Display for UcmdError {
         let text = match self {
             UcmdError::NonFiniteCoordinate => "a position coordinate is NaN or infinite",
             UcmdError::CoincidentAtoms => "two interacting atoms are at the same position",
+            UcmdError::LinearAngle => {
+                "the three atoms of an angle are on a line, but its equilibrium angle is another one"
+            }
             UcmdError::IndexOutOfRange => {
                 "an index is out of range, or the number of positions does not match the system"
             }
