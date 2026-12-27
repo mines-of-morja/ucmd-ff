@@ -233,12 +233,35 @@ fn test_angle_error_straight() {
     let theta0: f64 = 1.0;
     let k: f64 = 1.0;
 
-    let result = angle_energy(r1, r2, r3, theta0, k);
-    assert!(
-        matches!(result, Err(UcmdError::CoincidentAtoms)),
-        "Expected CoincidentAtoms, got {:?}",
-        result
+    // no two atoms coincide here (ucmd-ff#1)
+    let expected = Some(UcmdError::LinearAngle);
+    assert_eq!(angle_energy(r1, r2, r3, theta0, k).err(), expected);
+    assert_eq!(angle_forces(r1, r2, r3, theta0, k).err(), expected);
+    assert_eq!(angle_virial(r1, r2, r3, theta0, k).err(), expected);
+}
+
+/// With θ₀ = 180° a straight angle is at its minimum: energy, forces and virial are zero, and a
+/// slightly bent one continues it smoothly (ucmd-ff#1).
+#[test]
+fn a_straight_angle_with_theta0_180_is_at_its_minimum() {
+    let (r1, r2) = ([0.0, 0.0, 0.0], [0.1, 0.0, 0.0]);
+    let (theta0, k) = (180f64.to_radians(), 400.0);
+    let straight = [0.25, 0.0, 0.0];
+    assert_eq!(angle_energy(r1, r2, straight, theta0, k), Ok(0.0));
+    let zero = [0.0; 3];
+    assert_eq!(
+        angle_forces(r1, r2, straight, theta0, k),
+        Ok((zero, zero, zero))
     );
+    assert_eq!(angle_virial(r1, r2, straight, theta0, k), Ok([zero; 3]));
+
+    // bent by δ: E = ½kδ², and the force on atom 3 is kδ/|r₃ − r₂| back to the line
+    let delta: f64 = 1e-3;
+    let bent = [0.1 + 0.15 * delta.cos(), 0.15 * delta.sin(), 0.0];
+    let energy = angle_energy(r1, r2, bent, theta0, k).unwrap();
+    assert!((energy / (0.5 * k * delta * delta) - 1.0).abs() < 1e-6);
+    let (_, _, f3) = angle_forces(r1, r2, bent, theta0, k).unwrap();
+    assert!((f3[1] / (-k * delta * delta.cos() / 0.15) - 1.0).abs() < 1e-6);
 }
 
 #[test]

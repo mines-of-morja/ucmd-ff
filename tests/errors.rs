@@ -80,6 +80,7 @@ fn every_variant_has_a_message_and_is_an_error() {
     let all = [
         UcmdError::NonFiniteCoordinate,
         UcmdError::CoincidentAtoms,
+        UcmdError::LinearAngle,
         UcmdError::IndexOutOfRange,
         UcmdError::InvalidCell,
         UcmdError::InvalidParameter,

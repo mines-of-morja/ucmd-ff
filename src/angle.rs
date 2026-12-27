@@ -4,6 +4,9 @@
 //! The angle $\theta$ is the angle between vectors $\mathbf{u} = \mathbf{r}_1 - \mathbf{r}_2$
 //! and $\mathbf{v} = \mathbf{r}_3 - \mathbf{r}_2$.
 //!
+//! Three atoms on a line have no bending direction. With θ₀ = 180° that is the minimum: energy,
+//! forces and virial are zero. With another θ₀ it is an error (`UcmdError::LinearAngle`).
+//!
 //! Units:
 //! - Positions: nm
 //! - Angle: rad
@@ -25,6 +28,21 @@ fn check_finite(v: [f64; 3]) -> Result<(), UcmdError> {
         }
     }
     Ok(())
+}
+
+/// Largest |θ − θ₀| in rad that counts as the minimum of an angle on a line (rounding of θ₀; the
+/// bound of ucmd-engine's own angle term).
+const LINE_TOLERANCE_RAD: f64 = 1e-12;
+
+/// For three atoms exactly on a line, where a bending force has no direction: `Ok` at the minimum
+/// (θ₀ = θ, in practice 180°), where there is no force, and `LinearAngle` anywhere else.
+/// `delta_theta` = θ − θ₀ in rad.
+fn at_the_line(delta_theta: f64) -> Result<(), UcmdError> {
+    if delta_theta.abs() <= LINE_TOLERANCE_RAD {
+        Ok(())
+    } else {
+        Err(UcmdError::LinearAngle)
+    }
 }
 
 /// Computes the energy of a harmonic angle.
@@ -61,13 +79,13 @@ pub fn angle_energy(
     let c_clamped = c.clamp(-1.0, 1.0);
     let theta = c_clamped.acos();
 
+    let delta_theta = theta - theta0;
     let s_sq: f64 = 1.0 - c_clamped * c_clamped;
     let s = s_sq.sqrt();
     if s == 0.0 {
-        return Err(UcmdError::CoincidentAtoms);
+        at_the_line(delta_theta)?;
     }
 
-    let delta_theta = theta - theta0;
     let energy = 0.5 * k_kjmol_rad2 * delta_theta * delta_theta;
 
     Ok(energy)
@@ -107,13 +125,13 @@ pub fn angle_forces(
     let c_clamped = c.clamp(-1.0, 1.0);
     let theta = c_clamped.acos();
 
+    let delta_theta = theta - theta0;
     let s_sq: f64 = 1.0 - c_clamped * c_clamped;
     let s = s_sq.sqrt();
     if s == 0.0 {
-        return Err(UcmdError::CoincidentAtoms);
+        return at_the_line(delta_theta).map(|()| ([0.0; 3], [0.0; 3], [0.0; 3]));
     }
 
-    let delta_theta = theta - theta0;
     let factor = k_kjmol_rad2 * delta_theta / (a * b * s);
 
     // F1 = factor * (v - c * (b/a) * u)
@@ -167,13 +185,13 @@ pub fn angle_virial(
     let c_clamped = c.clamp(-1.0, 1.0);
     let theta = c_clamped.acos();
 
+    let delta_theta = theta - theta0;
     let s_sq: f64 = 1.0 - c_clamped * c_clamped;
     let s = s_sq.sqrt();
     if s == 0.0 {
-        return Err(UcmdError::CoincidentAtoms);
+        return at_the_line(delta_theta).map(|()| [[0.0; 3]; 3]);
     }
 
-    let delta_theta = theta - theta0;
     let factor = k_kjmol_rad2 * delta_theta / (a * b * s);
 
     // F1 = factor * (v - c * (b/a) * u)
